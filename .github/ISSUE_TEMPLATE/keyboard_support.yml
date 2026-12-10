@@ -1,0 +1,33 @@
+name: Request Keyboard Support
+description: Suggest or contribute support for another wired keyboard model.
+title: "[Keyboard]: "
+labels: ["enhancement", "hardware"]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Keyboard brand and exact model
+      placeholder: "e.g. Kreo Swarm 75 (Wired)"
+    validations:
+      required: true
+  - type: input
+    id: vid_pid
+    attributes:
+      label: USB VID / PID (from Windows Device Manager -> Hardware IDs)
+      placeholder: "e.g. VID_258A&PID_010C"
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Safety checks
+      options:
+        - label: Keyboard is connected via wired USB (not 2.4 GHz or Bluetooth).
+          required: true
+        - label: Tested `python screen_sync.py --allow-unknown-id --dry-run` or checked if it uses the 520-byte `0xFF00` feature report.
+          required: false
+  - type: textarea
+    id: details
+    attributes:
+      label: Additional details
+      description: Note layout (65%, 75%, TKL, 98%), HID endpoints, or web configurator links if known.

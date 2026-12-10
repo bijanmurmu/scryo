@@ -1,8 +1,9 @@
-"""Automated unit and integration tests for Kreo Hive 65 Screen Sync."""
+"""Automated unit and integration tests for scryo."""
 
 import os
 import sys
 import unittest
+from unittest.mock import patch
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
@@ -10,13 +11,15 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 from hive65_device import (
     CMD_DIRECT_LED,
     HIVE65_KEYS,
+    HIVE65_UUID,
+    Hive65Device,
     LED_SLOT_COUNT,
     REPORT_ID,
     REPORT_SIZE,
     build_direct_rgb_packet,
 )
 from screen_sampler import ColorPipeline, ColorSettings, crop_black_bars, list_monitors
-from screen_sync import SyncConfig, SyncRunner
+from screen_sync import SyncConfig, SyncRunner, parse_args
 
 
 class TestHive65Protocol(unittest.TestCase):
@@ -44,6 +47,29 @@ class TestHive65Protocol(unittest.TestCase):
         self.assertEqual(list(pkt[esc_off : esc_off + 3]), [255, 0, 128])
         # Unmapped slot 0 remains zero
         self.assertEqual(list(pkt[8:11]), [0, 0, 0])
+
+    def test_strict_identity_rejects_mismatched_uuid(self) -> None:
+        dev = Hive65Device(strict_identity=True)
+        with (
+            patch.object(dev, "find_lighting_path", return_value=r"\\?\hid#vid_258a&pid_010c#fake"),
+            patch.object(dev._kernel32, "CreateFileW", return_value=123),
+            patch.object(dev._kernel32, "CloseHandle", return_value=True),
+            patch.object(dev, "read_device_uuid", return_value=bytes([0x03, 0, 0, 0, 1, 190])),
+        ):
+            with self.assertRaises(RuntimeError):
+                dev.open()
+            self.assertFalse(dev.is_open)
+
+        dev_relaxed = Hive65Device(strict_identity=False)
+        with (
+            patch.object(dev_relaxed, "find_lighting_path", return_value=r"\\?\hid#vid_258a&pid_010c#fake"),
+            patch.object(dev_relaxed._kernel32, "CreateFileW", return_value=123),
+            patch.object(dev_relaxed._kernel32, "CloseHandle", return_value=True),
+            patch.object(dev_relaxed, "read_device_uuid", return_value=HIVE65_UUID),
+        ):
+            dev_relaxed.open()
+            self.assertTrue(dev_relaxed.is_open)
+            dev_relaxed.close()
 
 
 class TestColorPipeline(unittest.TestCase):
@@ -93,19 +119,48 @@ class TestRunnerDryRun(unittest.TestCase):
         monitors = list_monitors()
         self.assertGreaterEqual(len(monitors), 1)
 
+        class StubCapturer:
+            def __init__(self, **_kwargs) -> None:
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args) -> None:
+                return None
+
+            def grab_rgb(self) -> np.ndarray:
+                return np.full((18, 48, 3), 90.0, dtype=np.float32)
+
         frames = []
-        runner = SyncRunner(
-            sync_cfg=SyncConfig(fps=15.0, dry_run=True, duration=0.35),
-            color_cfg=ColorSettings(mode="zone"),
-            on_frame=frames.append,
-        )
-        rc = runner.run()
+        with patch("screen_sync.ScreenCapturer", StubCapturer):
+            runner = SyncRunner(
+                sync_cfg=SyncConfig(fps=15.0, dry_run=True, duration=0.35),
+                color_cfg=ColorSettings(mode="zone"),
+                on_frame=frames.append,
+            )
+            rc = runner.run()
         self.assertEqual(rc, 0)
         self.assertGreaterEqual(len(frames), 2)
         self.assertEqual(len(frames[0]), 67)
 
+    def test_parse_args_and_update_settings(self) -> None:
+        args = parse_args(["--mode", "edge", "--fps", "25", "--brightness", "0.7", "--allow-unknown-id"])
+        self.assertEqual(args.mode, "edge")
+        self.assertEqual(args.fps, 25.0)
+        self.assertEqual(args.brightness, 0.7)
+        self.assertTrue(args.allow_unknown_id)
+
+        runner = SyncRunner()
+        runner.update_settings(mode="ambient", fps=12.0, brightness=0.6, smoothing=0.45, saturation=1.5, trim_black_bars=False)
+        self.assertEqual(runner.color_cfg.mode, "ambient")
+        self.assertEqual(runner.sync_cfg.fps, 12.0)
+        self.assertEqual(runner.color_cfg.brightness, 0.6)
+        self.assertEqual(runner.color_cfg.smoothing, 0.45)
+        self.assertEqual(runner.color_cfg.saturation, 1.5)
+        self.assertFalse(runner.color_cfg.trim_black_bars)
+
     def test_runner_survives_transient_capture_error(self) -> None:
-        from unittest.mock import patch
 
         class FlakyCapturer:
             def __init__(self, **_kwargs) -> None:

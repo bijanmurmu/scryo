@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scryo"
+version = "0.1.0"
+description = "Offline screen-to-RGB ambilight utility for Kreo Hive 65 and compatible 258A:010C wired keyboards on Windows."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+  { name = "Bijan Murmu" },
+]
+keywords = ["rgb", "keyboard", "ambilight", "kreo", "hive65", "hid", "windows"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Win32 (MS Windows)",
+  "Intended Audience :: End Users/Desktop",
+  "Operating System :: Microsoft :: Windows :: Windows 10",
+  "Operating System :: Microsoft :: Windows :: Windows 11",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Utilities",
+]
+dependencies = [
+  "numpy>=1.24",
+]
+
+[project.urls]
+Homepage = "https://github.com/bijanmurmu/scryo"
+Repository = "https://github.com/bijanmurmu/scryo"
+Issues = "https://github.com/bijanmurmu/scryo/issues"
+
+[project.scripts]
+scryo = "screen_sync:main"
+
+[project.gui-scripts]
+scryo-gui = "gui:main"
+
+[tool.setuptools]
+py-modules = [
+  "hive65_device",
+  "screen_sampler",
+  "screen_sync",
+  "gui",
+]

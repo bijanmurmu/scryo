@@ -1,0 +1,41 @@
+name: Bug Report
+description: Report a crash, visual issue, or unexpected behavior in scryo.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue clearly.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Connect keyboard via wired USB
+        2. Run `python screen_sync.py --mode zone`
+        3. See error...
+    validations:
+      required: true
+  - type: input
+    id: keyboard
+    attributes:
+      label: Keyboard model & USB VID/PID
+      placeholder: "e.g. Kreo Hive 65 (VID 0x258A / PID 0x010C)"
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Windows & Python version
+      placeholder: "e.g. Windows 11 24H2, Python 3.12"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console output / error traceback
+      render: text
